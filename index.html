@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=yes">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>货物超材费用计算器</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#f3f5f8;color:#202938;font-family:Arial,"Microsoft YaHei",sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px;background:#fff;border:1px solid #e7eaf0;border-radius:16px}
+h1{font-size:24px;margin:0 0 8px}.sub{color:#667085;line-height:1.7;margin:0 0 20px}
+label{display:block;font-weight:bold;margin:14px 0 7px}
+input,select{display:block;width:100%;min-height:48px;padding:10px 12px;border:1px solid #cfd5dd;border-radius:9px;font-size:17px;background:#fff;color:#202938}
+.grid{display:flex;gap:10px}.grid>div{width:33.333%;min-width:0}.grid label{font-size:15px}
+.actions{margin-top:20px}
+button{display:block;width:100%;border:0;border-radius:10px;padding:15px 12px;font-size:18px;font-weight:bold}
+.primary{background:#315cc5;color:#fff}.secondary{margin-top:10px;background:#edf0f4;color:#263244}
+.result{display:none;margin-top:20px;padding:16px;border-radius:12px;background:#f0f5ff}
+.amount{font-size:30px;font-weight:bold;color:#1647a5;margin:8px 0}
+.detail{line-height:1.9;color:#344054;word-break:break-word}
+.error{display:none;color:#b42318;font-weight:bold;line-height:1.7;margin-top:14px}
+.note{font-size:13px;color:#667085;line-height:1.8;margin-top:18px}
+@media(max-width:420px){main{padding:16px}.grid{gap:7px}.grid label{font-size:13px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+<h1>货物超材费用计算器</h1>
+<p class="sub">输入货物三边尺寸（厘米）；长条型货物还需要输入重量（公斤）。</p>
+<label for="kind">货物类型</label>
+<select id="kind" onchange="changeKind()">
+<option value="general">普通超材货物</option>
+<option value="flat">长扁型货物</option>
+<option value="strip">长条型货物</option>
+</select>
+<div class="grid">
+<div><label for="a">第一边（cm）</label><input id="a" type="number" min="0" step="any" placeholder="例如 60"></div>
+<div><label for="b">第二边（cm）</label><input id="b" type="number" min="0" step="any" placeholder="例如 40"></div>
+<div><label for="c">第三边（cm）</label><input id="c" type="number" min="0" step="any" placeholder="例如 35"></div>
+</div>
+<div id="weightWrap" style="display:none">
+<label for="weight">货物重量（kg）</label><input id="weight" type="number" min="0" step="any" placeholder="例如 20">
+</div>
+<div class="actions">
+<button type="button" class="primary" onclick="calculateFee()">计算超材费用</button>
+<button type="button" class="secondary" onclick="clearForm()">清空</button>
+</div>
+<div class="error" id="error"></div>
+<section class="result" id="result">
+<div>超材费用（新台币）</div><div class="amount" id="fee">NT$ 0</div><div class="detail" id="detail"></div>
+</section>
+<p class="note">
+计价币种：新台币（NT$）。<br>
+普通型：（高 × 宽 × 长 ÷ 27000 − 8）× 20 元。<br>
+长扁型：（最长边 × 第二长边 ÷ 900 − 4）× 20 元。适用条件：最长边与第二长边相加超过 30cm，第三边不超过 30cm。<br>
+长条型：最长边 ÷ 30 × 20 元。适用条件：最长边大于 250cm，第二、第三边均不超过 30cm，重量低于 25kg。<br>
+普通型和长扁型不足起算材数时按 0 元计算。尺寸自动从长到短排序。最终费用无条件进位至整数元。
+</p>
+</main>
+<script type="text/javascript">
+function byId(id){return document.getElementById(id);}
+function showError(msg){byId('error').innerHTML=msg;byId('error').style.display='block';byId('result').style.display='none';}
+function formatNum(n){return (Math.round(n*100)/100).toString();}
+function changeKind(){
+  byId('weightWrap').style.display=byId('kind').value==='strip'?'block':'none';
+  byId('error').style.display='none';byId('result').style.display='none';
+}
+function calculateFee(){
+  byId('error').style.display='none';byId('result').style.display='none';
+  var ids=['a','b','c'], v=[], i, raw;
+  for(i=0;i<3;i++){
+    raw=byId(ids[i]).value;
+    if(raw===null||raw===''||isNaN(Number(raw))||Number(raw)<=0){
+      showError('请填写三个大于 0 的尺寸。');return;
+    }
+    v.push(Number(raw));
+  }
+  v.sort(function(x,y){return y-x;});
+  var L=v[0], M=v[1], S=v[2], fee=0, lines=[], material, extra, w;
+  if(byId('kind').value==='general'){
+    material=L*M*S/27000;extra=Math.max(0,material-8);fee=extra*20;
+    lines.push('材积：'+formatNum(material)+' 材');
+    lines.push('超过 8 材：'+formatNum(extra)+' 材');
+    lines.push('计算：max(0，'+formatNum(material)+' − 8) × 20');
+  }else if(byId('kind').value==='flat'){
+    if(L+M<=30||S>30){showError('尺寸不符合长扁型条件：最长边与第二长边相加须超过 30cm，第三边须不超过 30cm。');return;}
+    material=L*M/900;extra=Math.max(0,material-4);fee=extra*20;
+    lines.push('计算材数：'+formatNum(material)+' 材');
+    lines.push('超过 4 材：'+formatNum(extra)+' 材');
+    lines.push('计算：max(0，'+formatNum(material)+' − 4) × 20');
+  }else{
+    raw=byId('weight').value;
+    if(raw===''||isNaN(Number(raw))||Number(raw)<0){showError('请输入有效的货物重量（公斤）。');return;}
+    w=Number(raw);
+    if(!(L>250&&M<=30&&S<=30&&w<25)){showError('不符合长条型条件：最长边须大于 250cm，第二、第三边均不超过 30cm，且重量低于 25kg。');return;}
+    material=L/30;fee=material*20;
+    lines.push('计算材数：'+formatNum(material)+' 材');
+    lines.push('货物重量：'+formatNum(w)+' kg');
+    lines.push('计算：'+formatNum(material)+' × 20');
+  }
+  var finalFee=Math.ceil(fee);
+  byId('fee').innerHTML='NT$ '+finalFee;
+  byId('detail').innerHTML='尺寸排序（长 → 短）：'+formatNum(L)+' × '+formatNum(M)+' × '+formatNum(S)+' cm<br>'+lines.join('<br>');
+  byId('result').style.display='block';
+}
+function clearForm(){
+  byId('a').value='';byId('b').value='';byId('c').value='';byId('weight').value='';
+  byId('kind').value='general';byId('weightWrap').style.display='none';
+  byId('error').style.display='none';byId('result').style.display='none';
+}
+</script>
+</body>
+</html>
